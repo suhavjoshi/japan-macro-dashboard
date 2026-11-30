@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Japan Macro Dashboard</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f6f5f2; --surface-1: #ffffff; --border: #e4e2dc;
+    --text-primary: #191919; --text-secondary: #666666; --grid: #ecebe7; --axis: #b5b3ad;
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --ref: #8a8883;
+    --ok: #0aac23; --warn: #fbb315; --accent: #bc002d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-0: #111111; --surface-1: #191919; --border: #2c2c2c;
+      --text-primary: #efefef; --text-secondary: #9c9c9c; --grid: #262626; --axis: #4a4a4a;
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --ref: #8d8d8d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: flex-end; justify-content: space-between;
+           border-bottom: 1px solid var(--border); padding-bottom: 16px; margin-bottom: 18px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -0.01em; }
+  h1 .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--accent);
+            margin-right: 10px; vertical-align: 1px; }
+  .sub { color: var(--text-secondary); margin-top: 4px; }
+  .refresh { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+             min-width: 300px; }
+  .refresh .k { color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .refresh .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; margin-top: 4px; }
+  .badge i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .kpi .k { color: var(--text-secondary); font-size: 12px; }
+  .kpi .v { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; margin: 2px 0; }
+  .kpi .d { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .controls span { color: var(--text-secondary); font-size: 13px; margin-right: 4px; }
+  .controls button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+                     border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); }
+  .controls button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px 10px; }
+  .card h2 { font-size: 16px; margin: 0 0 2px; }
+  .card .why { color: var(--text-secondary); font-size: 13px; margin: 0 0 6px; }
+  .chart { height: 300px; }
+  .card.wide { grid-column: 1 / -1; }
+  .meta { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 8px; font-size: 12px; color: var(--text-secondary); }
+  .meta table { border-collapse: collapse; width: 100%; }
+  .meta td { padding: 2px 8px 2px 0; vertical-align: top; }
+  .meta td:first-child { white-space: nowrap; color: var(--text-primary); font-weight: 600; width: 1%; }
+  .meta a { color: inherit; }
+  .stale { color: #b26b00; font-weight: 600; }
+  footer { margin-top: 28px; color: var(--text-secondary); font-size: 12px; border-top: 1px solid var(--border); padding-top: 14px; }
+  footer p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span class="dot" aria-hidden="true"></span>Japan Macro Dashboard</h1>
+      <div class="sub">Monetary policy normalization, the yen and inflation, using official sources and refreshed automatically every day</div>
+    </div>
+    <div class="refresh" id="refresh"></div>
+  </header>
+
+  <section class="kpis" id="kpis" aria-label="Headline indicators"></section>
+
+  <div class="controls" role="group" aria-label="Time range">
+    <span>Time range</span>
+    <button data-range="1">1Y</button><button data-range="3">3Y</button>
+    <button data-range="5">5Y</button><button data-range="0" aria-pressed="true">Since 2016</button>
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>
+    <p><b>Exchange-rate conventions.</b> USD/JPY is quoted as yen per one US dollar, so a higher number means a weaker yen.
+       The effective exchange rate indices work the other way: a higher number means a stronger yen against a trade-weighted basket.</p>
+    <p><b>Timing.</b> "Last successful refresh" is when this page last pulled every series without error.
+       "Latest observation" is the most recent period each source has published, which can be much older for monthly and quarterly data.</p>
+    <p>This service uses the API provided by the "Bank of Japan Time-Series Data Search." The Bank of Japan does not guarantee the content of the service.
+       Other data: Ministry of Finance Japan; OECD Data Explorer; Federal Reserve Bank of New York. Built as a student project for International Finance.</p>
+  </footer>
+</div>
+
+<script>
+const DASH = /*__DATA__*/null;
+
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const S = DASH.series;
+const fmtDT = (iso, tz) => new Date(iso).toLocaleString('en-US', { timeZone: tz, year: 'numeric', month: 'short',
+  day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' ' + ({ 'Asia/Tokyo': 'JST', 'UTC': 'UTC', 'America/Chicago': 'US Central' }[tz] || tz);
+const fmtPeriod = p => {
+  if (/^\d{4}-Q\d$/.test(p)) return p.replace('-', ' ');
+  const [y, m, d] = p.split('-');
+  const mon = new Date(Date.UTC(+y, +m - 1, 1)).toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+  return d ? `${+d} ${mon} ${y}` : `${mon} ${y}`;
+};
+const toX = p => /Q/.test(p) ? `${p.slice(0, 4)}-${String((+p.slice(6)) * 3 - 2).padStart(2, '0')}-15` : (p.length === 7 ? p + '-15' : p);
+
+// ---------- refresh box ----------
+(() => {
+  const r = DASH.refresh, ok = r.all_ok;
+  const failed = Object.entries(r.status).filter(([, v]) => v !== 'ok');
+  document.getElementById('refresh').innerHTML = `
+    <div class="k">Last successful refresh</div>
+    <div class="v">${r.last_successful_refresh_utc ? fmtDT(r.last_successful_refresh_utc, 'Asia/Tokyo') : 'n/a'}</div>
+    <div class="d" style="color:var(--text-secondary);font-size:12px">${r.last_successful_refresh_utc ? fmtDT(r.last_successful_refresh_utc, 'UTC') + ' &middot; ' + fmtDT(r.last_successful_refresh_utc, 'America/Chicago') : ''}</div>
+    <div class="badge"><i style="background:${ok ? 'var(--ok)' : 'var(--warn)'}"></i>${ok ? 'All series fetched OK' :
+      'Partial: ' + failed.map(f => f[0]).join(', ') + ' failed (showing last good data)'}</div>
+    <div style="color:var(--text-secondary);font-size:12px">Last attempt: ${fmtDT(r.last_attempt_utc, 'UTC')} &middot; runs daily at 10:30 JST</div>`;
+})();
+
+// ---------- KPI tiles ----------
+const last2 = (id, back) => { const d = S[id].data; return [d[d.length - 1], d[Math.max(0, d.length - 1 - back)]]; };
+const kpis = [
+  ['jp_call', 'BoJ overnight call rate', v => v.toFixed(3) + '%', 22, 'vs 1 month ago', (a, b) => (a - b >= 0 ? '+' : '') + ((a - b) * 100).toFixed(0) + ' bp'],
+  ['usdjpy', 'USD/JPY (yen per $)', v => v.toFixed(2), 22, 'vs 1 month ago', (a, b) => (a - b >= 0 ? '+' : '') + ((a / b - 1) * 100).toFixed(1) + '%'],
+  ['jgb10', '10-year JGB yield', v => v.toFixed(3) + '%', 22, 'vs 1 month ago', (a, b) => (a - b >= 0 ? '+' : '') + ((a - b) * 100).toFixed(0) + ' bp'],
+  ['cpi_headline', 'CPI inflation, y/y', v => v.toFixed(1) + '%', 1, 'previous month', (a, b) => b.toFixed(1) + '%'],
+  ['cpi_core', 'CPI excl. food & energy, y/y', v => v.toFixed(1) + '%', 1, 'previous month', (a, b) => b.toFixed(1) + '%'],
+  ['gdp_qoq', 'Real GDP, q/q (SA)', v => (v >= 0 ? '+' : '') + v.toFixed(2) + '%', 1, 'previous quarter', (a, b) => (b >= 0 ? '+' : '') + b.toFixed(2) + '%'],
+  ['spread', 'US minus Japan short rate', v => v.toFixed(2) + ' pp', 12, 'a year ago', (a, b) => b.toFixed(2) + ' pp'],
+];
+document.getElementById('kpis').innerHTML = kpis.filter(k => S[k[0]]).map(([id, label, f, back, cmp, df]) => {
+  const [[p, v], [, pv]] = last2(id, back);
+  return `<div class="kpi"><div class="k">${label}</div><div class="v">${f(v)}</div>
+          <div class="d">${df(v, pv)} ${cmp} &middot; obs. ${fmtPeriod(p)}</div></div>`;
+}).join('');
+
+// ---------- charts ----------
+const CHARTS = [
+  { id: 'rates', title: 'Short-term interest rates: Japan vs US', why: 'The BoJ has been lifting rates out of a decade of negative and zero rates. The gap with the US drives carry trades and the yen.',
+    traces: [['jp_call', 'BoJ overnight call rate', 'series-1'], ['us_effr', 'US effective fed funds rate', 'series-2']], ysuffix: '%' },
+  { id: 'spread', title: 'US-Japan short-rate differential', why: 'A wider gap rewards borrowing in yen to invest in dollars, which tends to weaken the yen.',
+    traces: [['spread', 'EFFR minus BoJ call rate', 'series-1', 'area']], ysuffix: ' pp', zero: true },
+  { id: 'fx', title: 'USD/JPY exchange rate', why: 'Yen per US dollar. Up = weaker yen.', traces: [['usdjpy', 'USD/JPY, 17:00 JST', 'series-1']] },
+  { id: 'reer', title: 'Effective exchange rates of the yen', why: 'Trade-weighted indices, 2020 = 100. Up = stronger yen. The real rate adjusts for relative inflation.',
+    traces: [['jp_reer', 'Real effective (REER)', 'series-1'], ['jp_neer', 'Nominal effective (NEER)', 'series-2']], ref: 100, refLabel: '2020 = 100' },
+  { id: 'cpi', title: 'Consumer price inflation', why: 'Year-over-year % change, compared with the BoJ\'s 2% price-stability target.',
+    traces: [['cpi_headline', 'All items', 'series-1'], ['cpi_core', 'Excl. food & energy', 'series-2']], ysuffix: '%', ref: 2, refLabel: '2% target', zero: true },
+  { id: 'jgb', title: 'Japanese government bond yields', why: 'Benchmark JGB yields. Long yields rose after yield-curve control ended in 2024.',
+    traces: [['jgb2', '2-year', 'series-2'], ['jgb10', '10-year', 'series-1']], ysuffix: '%', zero: true },
+  { id: 'gdp', title: 'Real GDP growth', why: 'Bars: quarter over quarter, seasonally adjusted. Line: year over year.',
+    traces: [['gdp_qoq', 'q/q, SA', 'series-3', 'bar'], ['gdp_yoy', 'y/y', 'series-1']], ysuffix: '%', zero: true },
+];
+
+const grid = document.getElementById('grid');
+const metaRow = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+for (const c of CHARTS) {
+  const ss = c.traces.map(t => S[t[0]]).filter(Boolean);
+  const card = document.createElement('section');
+  card.className = 'card' + (c === CHARTS[CHARTS.length - 1] && CHARTS.length % 2 ? ' wide' : '');
+  const uniq = arr => [...new Set(arr)];
+  card.innerHTML = `<h2>${c.title}</h2><p class="why">${c.why}</p>
+    <div class="chart" id="ch-${c.id}" role="img" aria-label="${c.title}"></div>
+    <div class="meta"><table>
+      ${metaRow('Units', uniq(ss.map(s => s.unit)).join('; '))}
+      ${metaRow('Frequency', uniq(ss.map(s => s.frequency)).join('; '))}
+      ${metaRow('Source', uniq(ss.map(s => s.source_url.startsWith('http') ? `<a href="${s.source_url.split('  +  ')[0]}" target="_blank" rel="noopener">${s.source}</a>` : s.source)).join('; '))}
+      ${metaRow('Latest obs.', c.traces.filter(t => S[t[0]]).map(t => [S[t[0]], t[1]]).map(([s, nm]) => `${c.traces.length > 1 ? nm + ': ' : ''}<b>${fmtPeriod(s.latest_period)}</b>${s.stale ? ' <span class="stale">(stale)</span>' : ''}`).join(' &middot; '))}
+      ${metaRow('Transformation', uniq(ss.map(s => s.transformation)).join(' '))}
+      ${metaRow('Sample', `${fmtPeriod(ss[0].first_period)} to latest &middot; data: ${ss.map(s => `<a href="data/series/${s.id}.csv">${s.id}.csv</a>`).join(', ')}`)}
+    </table></div>`;
+  grid.appendChild(card);
+}
+
+let rangeYears = 0;
+function draw() {
+  const text = css('--text-primary'), sub = css('--text-secondary'), gridC = css('--grid'), axis = css('--axis'), surf = css('--surface-1');
+  for (const c of CHARTS) {
+    const traces = [];
+    let xmax = null;
+    for (const [sid, name, slot, kind] of c.traces) {
+      const s = S[sid]; if (!s) continue;
+      const x = s.data.map(d => toX(d[0])), y = s.data.map(d => d[1]);
+      if (!xmax || x[x.length - 1] > xmax) xmax = x[x.length - 1];
+      const color = css('--' + slot);
+      const hov = `${name}: %{y:.2f}${c.ysuffix || ''}<extra></extra>`;
+      if (kind === 'bar') traces.push({ type: 'bar', x, y, name, marker: { color, line: { color: surf, width: 1 } }, hovertemplate: hov });
+      else traces.push({ type: 'scatter', mode: 'lines', x, y, name, line: { color, width: 2 },
+        fill: kind === 'area' ? 'tozeroy' : undefined, fillcolor: kind === 'area' ? color + '22' : undefined, hovertemplate: hov });
+    }
+    const shapes = [], annotations = [];
+    if (c.ref != null) {
+      shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: c.ref, y1: c.ref, line: { color: css('--ref'), width: 1, dash: 'dash' } });
+      annotations.push({ xref: 'paper', x: 0, y: c.ref, text: c.refLabel, showarrow: false, xanchor: 'left', yanchor: 'bottom', font: { size: 11, color: sub } });
+    }
+    let range;
+    if (rangeYears && xmax) { const e = new Date(xmax); const b = new Date(e); b.setFullYear(e.getFullYear() - rangeYears); range = [b.toISOString().slice(0, 10), xmax]; }
+    Plotly.react('ch-' + c.id, traces, {
+      margin: { l: 48, r: 12, t: 8, b: 32 }, paper_bgcolor: surf, plot_bgcolor: surf,
+      font: { color: sub, size: 12 }, hovermode: 'x unified', hoverlabel: { bgcolor: surf, bordercolor: axis, font: { color: text } },
+      showlegend: traces.length > 1, legend: { orientation: 'h', x: 0, y: 1.12, font: { color: text } },
+      xaxis: { type: 'date', range, gridcolor: gridC, linecolor: axis, showspikes: true, spikemode: 'across', spikethickness: 1, spikecolor: axis, spikedash: 'solid' },
+      yaxis: { gridcolor: gridC, zeroline: !!c.zero, zerolinecolor: axis, ticksuffix: c.ysuffix && c.ysuffix.trim() === '%' ? '%' : '', autorange: true, fixedrange: true },
+      shapes, annotations, bargap: 0.25,
+    }, { displayModeBar: false, responsive: true });
+  }
+}
+// Autoscale y to the visible window when range changes
+function rescaleY() {
+  for (const c of CHARTS) {
+    const el = document.getElementById('ch-' + c.id);
+    if (!rangeYears) { Plotly.relayout(el, { 'yaxis.autorange': true }); continue; }
+    const [x0, x1] = el.layout.xaxis.range; let lo = Infinity, hi = -Infinity;
+    for (const t of el.data) t.x.forEach((x, i) => { if (x >= x0 && x <= x1 && t.y[i] != null) { lo = Math.min(lo, t.y[i]); hi = Math.max(hi, t.y[i]); } });
+    if (c.ref != null) { lo = Math.min(lo, c.ref); hi = Math.max(hi, c.ref); }
+    if (c.zero || c.traces.some(t => t[3] === 'bar' || t[3] === 'area')) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    const pad = (hi - lo) * 0.08 || 0.5;
+    if (isFinite(lo)) Plotly.relayout(el, { 'yaxis.range': [lo - pad, hi + pad] });
+  }
+}
+document.querySelectorAll('.controls button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.controls button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  rangeYears = +b.dataset.range; draw(); rescaleY();
+}));
+draw();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { draw(); rescaleY(); });
+</script>
+</body>
+</html>

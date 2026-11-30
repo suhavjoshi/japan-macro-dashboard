@@ -1,0 +1,69 @@
+name: Refresh Japan dashboard
+
+on:
+  schedule:
+    # Every day at 01:30 UTC = 10:30 JST (BoJ posts new data around 08:50 JST)
+    - cron: "30 1 * * *"
+  workflow_dispatch: {}        # "Run workflow" button for on-demand refreshes
+  push:
+    branches: [main]
+    paths: ["scripts/**", ".github/workflows/**"]
+
+permissions:
+  contents: write              # commit refreshed data + log back to the repo
+  pages: write                 # publish to GitHub Pages
+  id-token: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pull data from BoJ, MOF, OECD and NY Fed
+        id: fetch
+        run: |
+          set -o pipefail
+          python scripts/refresh.py 2>&1 | tee refresh_output.txt
+        continue-on-error: true   # a partial failure still publishes, keeping last good data
+
+      - name: Write run summary (refresh evidence)
+        if: always()
+        run: |
+          {
+            echo "## Japan dashboard refresh — $(date -u '+%Y-%m-%d %H:%M UTC') / $(TZ=Asia/Tokyo date '+%H:%M JST')"
+            echo ""
+            echo '```'
+            cat refresh_output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit refreshed data
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git commit -m "Data refresh $(date -u '+%Y-%m-%d %H:%M UTC')" || echo "Nothing changed"
+          git push
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Fail the run if any source failed
+        if: steps.fetch.outcome == 'failure'
+        run: exit 1
