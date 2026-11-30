@@ -251,18 +251,26 @@ def build() -> dict:
             "Ministry of Finance Japan, JGB Interest Rate (benchmark yields)", m["source_url"], "None (level).")
     task("MOF JGB yields", t_jgb)
 
-    # 6. CPI (OECD, COICOP 2018 dataset) - pull index levels, compute y/y ourselves
+    # 6. CPI (OECD, COICOP 2018 dataset). Plot the published y/y rates (they match the Statistics
+    #    Bureau's official 2025-base figures); also pull the index and recompute y/y as a cross-check.
     def t_cpi():
         flow = "OECD.SDD.TPS,DSD_PRICES_COICOP2018@DF_PRICES_C2018_ALL,1.0"
-        start = f"{SAMPLE_START.year - 1}-01"  # one extra year so y/y starts at the sample start
-        out, url = oecd(flow, "JPN.M.N.CPI.IX._T+_TXCP01_NRG.N._Z", start, "oecd_cpi.csv")
+        start = f"{SAMPLE_START.year - 1}-01"
+        pub, url = oecd(flow, "JPN.M.N.CPI.PA._T+_TXCP01_NRG.N.GY", SAMPLE_START.strftime("%Y-%m"), "oecd_cpi_gy.csv")
+        idx, url_ix = oecd(flow, "JPN.M.N.CPI.IX._T+_TXCP01_NRG.N._Z", start, "oecd_cpi.csv")
         for code, sid, lab in (("_T", "cpi_headline", "CPI inflation, all items"),
                                ("_TXCP01_NRG", "cpi_core", "CPI inflation, excl. food & energy")):
-            idx = out.get(code) or []
-            add(sid, lab, yoy(idx), "% change, year over year", "Monthly",
+            published = pub.get(code) or []
+            computed = dict(yoy(idx.get(code) or []))
+            diffs = [abs(v - computed[p]) for p, v in published if p in computed]
+            add(sid, lab, published, "% change, year over year", "Monthly",
                 "OECD Consumer Price Indices (source: Statistics Bureau of Japan, MIC)", url,
-                "Computed: 100 x (Index_t / Index_t-12 - 1) from the non-seasonally-adjusted CPI index (2015 = 100).",
-                {"index_latest": idx[-1] if idx else None})
+                "Year-over-year % change as published (official basis, 1 decimal). Cross-check: recomputed as "
+                "100 x (I_t / I_t-12 - 1) from the OECD index (2015 = 100); "
+                f"max gap {max(diffs):.2f} pp, mean {sum(diffs)/len(diffs):.2f} pp (index rebasing/rounding)." if diffs else
+                "Year-over-year % change as published.",
+                {"crosscheck_index_url": url_ix,
+                 "crosscheck_latest_computed": [published[-1][0], computed.get(published[-1][0])] if published else None})
     task("OECD CPI", t_cpi)
 
     # 7. Real GDP growth (OECD Quarterly National Accounts)

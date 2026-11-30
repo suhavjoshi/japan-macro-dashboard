@@ -13,7 +13,7 @@ It covers monetary policy normalization, the yen and inflation, and pulls only f
 | 2 | Rate differential | EFFR minus BoJ call rate | Derived from 1 | Monthly | pp | Monthly averages, then difference |
 | 3 | USD/JPY | Spot rate at 17:00 JST, Tokyo (`FM08/FXERD04`) | Bank of Japan API | Daily | JPY per USD | None. **Up = weaker yen** |
 | 4 | Effective exchange rates | REER (`FM09/FX180110002`), NEER (`FM09/FX180110001`) | Bank of Japan API | Monthly | Index, 2020 = 100 | None. **Up = stronger yen** |
-| 5 | CPI inflation | All items; excl. food & energy (OECD `DF_PRICES_C2018_ALL`, `JPN.M.N.CPI.IX._T` / `_TXCP01_NRG`) | OECD (orig. Statistics Bureau of Japan) | Monthly | % y/y | Computed from the index: 100 × (I_t / I_t-12 − 1) |
+| 5 | CPI inflation | All items; excl. food & energy (OECD `DF_PRICES_C2018_ALL`, `JPN.M.N.CPI.PA._T.N.GY` / `_TXCP01_NRG`) | OECD (orig. Statistics Bureau of Japan) | Monthly | % y/y | Published y/y (official 2025 base). Cross-check: recomputed from the index (`IX`) as 100 × (I_t / I_t-12 − 1); gap reported on the chart |
 | 6 | JGB yields | 2-year and 10-year benchmark yields | Ministry of Finance Japan (CSV) | Daily | % p.a. | None |
 | 7 | Real GDP growth | q/q SA (`G1`) and y/y (`GY`), OECD `DF_QNA_EXPENDITURE_GROWTH_OECD` | OECD (orig. Cabinet Office) | Quarterly | % | As published |
 
